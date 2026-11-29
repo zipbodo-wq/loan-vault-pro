@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoanVault Pro — International Customer &amp; Business Loan Data Store</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <!-- Multi-User Login & Free Business Signup Screen -->
+  <div id="authScreen" class="lock-screen open">
+    <div class="lock-box" style="text-align:left">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <div class="brand-mark" style="width:44px;height:44px;font-size:16px">LV</div>
+        <div>
+          <h2 style="font-size:18px;margin:0">LoanVault Pro</h2>
+          <div style="display:inline-block;margin-top:3px;padding:2px 8px;border-radius:99px;background:var(--emerald-soft);color:var(--emerald);font-size:10.5px;font-weight:700">100% FREE BUSINESS &amp; CUSTOMER PLAN</div>
+        </div>
+      </div>
+      <p class="text-muted" style="font-size:12px;margin-bottom:14px">
+        Each user &amp; business gets a separate private Loan Data Store for customer lending, personal &amp; business debt, schedules, documents, and reports.
+      </p>
+
+      <div id="googleBtnWrap" style="margin-bottom:8px;display:flex;justify-content:center;min-height:42px">
+        <div id="googleBtnSlot"></div>
+      </div>
+      <div id="googleFallbackHint" class="text-muted" style="font-size:11px;text-align:center;margin-bottom:6px">
+        Google Sign-In uses your configured OAuth Client ID (works on authorized localhost origins) or register free below.
+      </div>
+
+      <div class="auth-divider">or continue with email</div>
+
+      <div class="tabs" id="authModeTabs" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:12px">
+        <button type="button" class="tab-btn active" data-amode="login">Sign In</button>
+        <button type="button" class="tab-btn" data-amode="register">Create Free Account</button>
+      </div>
+
+      <form id="authForm" style="display:flex;flex-direction:column;gap:10px">
+        <div id="authRegFields" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+          <input type="text" id="authFullName" placeholder="Your Full Name (e.g. Satyaban Jena)" />
+          <input type="text" id="authBusinessName" placeholder="Business / Customer Vault Name (e.g. KJR Finance)" />
+        </div>
+        <input type="email" id="authEmail" placeholder="Email Address" required />
+        <input type="password" id="authPassword" placeholder="Password (min 4 characters)" required />
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="justify-content:center;padding:10px">Sign In to My Vault</button>
+      </form>
+      <div id="authErr" class="text-rose" style="font-size:12px;margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- Secondary Vault PIN Lock Screen -->
+  <div id="lockScreen" class="lock-screen">
+    <div class="lock-box">
+      <div class="brand-mark" style="margin:0 auto 14px;width:48px;height:48px;font-size:18px">LV</div>
+      <h2 style="font-size:18px;margin-bottom:4px" id="lockOwnerTitle">LoanVault Pro</h2>
+      <p class="text-muted" style="font-size:12.5px;margin-bottom:16px">Secondary PIN lock is enabled for this workspace.</p>
+      <form id="unlockForm" style="display:flex;flex-direction:column;gap:10px">
+        <input type="password" id="unlockPinInput" placeholder="Enter Vault PIN / Passcode" style="text-align:center;font-size:15px;letter-spacing:0.15em" required />
+        <button type="submit" class="btn btn-primary" style="justify-content:center;padding:10px">Unlock Vault</button>
+        <button type="button" id="btnLockSignOut" class="btn btn-sm" style="justify-content:center">Sign Out / Switch User</button>
+      </form>
+      <div id="unlockErr" class="text-rose" style="font-size:12px;margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">LV</div>
+        <div>
+          <div class="brand-title">LoanVault Pro</div>
+          <div class="brand-sub" id="sidebarOwner">International Ledger</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <div class="nav-section-label">Workspace</div>
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Command Dashboard
+        </button>
+        <button class="nav-item" data-view="loans">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          All Loans Vault
+          <span id="navOverdueBadge" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          EMI Calendar
+        </button>
+        <button class="nav-item" data-view="counterparties">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Banks &amp; Borrowers
+        </button>
+
+        <div class="nav-section-label">Intelligence &amp; Control</div>
+        <button class="nav-item" data-view="master_report">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          All Loans Report
+        </button>
+        <button class="nav-item" data-view="analytics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Payoff Optimizer
+        </button>
+        <button class="nav-item" data-view="vault_admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Backups, FX &amp; Security
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div id="sidebarAvatar" class="user-avatar">U</div>
+          <div style="min-width:0;flex:1">
+            <div id="sidebarUserName" style="font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest</div>
+            <div id="sidebarUserEmail" style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Free Business Plan</div>
+          </div>
+        </div>
+        <div id="lanUrlBox" style="background:rgba(255,255,255,0.04);padding:8px;border-radius:8px;border:1px solid #1e293b">
+          <div style="font-weight:700;color:#e2e8f0;margin-bottom:2px">LAN Easy Access</div>
+          <div id="lanUrlText" class="num" style="word-break:break-all;color:#60a5fa">http://localhost:8090</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button id="btnLockNow" class="btn btn-sm hidden" style="justify-content:center;flex:1">Lock PIN</button>
+          <button id="btnSignOut" class="btn btn-danger btn-sm" style="justify-content:center;flex:1">Switch / Sign Out</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <button id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Menu">&#9776;</button>
+
+        <div id="searchTrigger" class="search-trigger" role="button" tabindex="0">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Quick search any loan, bank, borrower, receipt, or account...</span>
+          <kbd>Ctrl+K</kbd>
+        </div>
+
+        <div class="topbar-actions">
+          <select id="baseCurrencySelect" class="select-compact" title="Base Display Currency">
+            <option value="INR">INR (&#8377;)</option>
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (&euro;)</option>
+            <option value="GBP">GBP (&pound;)</option>
+            <option value="AED">AED</option>
+            <option value="SGD">SGD</option>
+            <option value="AUD">AUD</option>
+            <option value="CAD">CAD</option>
+            <option value="JPY">JPY (&yen;)</option>
+          </select>
+
+          <button id="btnPrivacyMask" class="btn btn-icon" title="Toggle Privacy Mask (Hide Amounts)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+
+          <button id="btnThemeToggle" class="btn btn-icon" title="Switch Light / Dark Theme">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+
+          <button id="btnQuickPayTop" class="btn btn-emerald">+ Record Payment</button>
+          <button id="btnNewLoanTop" class="btn btn-primary">+ New Loan</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- View 1: Dashboard -->
+        <section id="view-dashboard" class="view-section">
+          <div id="emptyWelcomeBanner" class="banner-hero hidden">
+            <div>
+              <h2 style="font-size:17px;margin-bottom:4px">Welcome to LoanVault Pro</h2>
+              <p class="text-muted" style="font-size:12.5px">Your unified international loan vault is ready. Add your first real loan or load our multi-currency sample portfolio to explore all analytics, simulators, and exports.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="btnLoadDemo" class="btn">Load Sample Portfolio</button>
+              <button id="btnAddFirstLoan" class="btn btn-primary">+ Add My First Loan</button>
+            </div>
+          </div>
+
+          <div class="page-head">
+            <div>
+              <h1>Executive Treasury Command</h1>
+              <p>Unified real-time overview across all borrowed liabilities and lent receivables.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a href="/api/reports/all-loans" target="_blank" class="btn">Print All-Loans Report</a>
+              <a href="/api/export/xlsx" class="btn">Export Excel (.xlsx)</a>
+              <a href="/api/export/zip" class="btn">Full ZIP Backup</a>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="dashKpis"></div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>12-Month Cashflow Projection</h2>
+                  <span class="sub">Scheduled outbound vs inbound installments in base currency</span>
+                </div>
+              </div>
+              <div id="cashflowChartBox"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Portfolio Allocation</h2>
+                  <span class="sub">Active outstanding exposure by loan category</span>
+                </div>
+              </div>
+              <div id="categoryDonutBox"></div>
+            </div>
+          </div>
+
+          <div class="grid-equal">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Action Queue (Overdue &amp; Upcoming)</h2>
+                  <span class="sub">1-click installment settlement</span>
+                </div>
+                <button class="btn btn-sm" onclick="window.App.switchView('calendar')">Full Calendar</button>
+              </div>
+              <div id="actionQueueBox"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Reminders &amp; Recent Activity</h2>
+                  <span class="sub">Follow-ups, tax certificates &amp; recent settlements</span>
+                </div>
+                <button id="btnAddReminder" class="btn btn-sm">+ Reminder</button>
+              </div>
+              <div id="remindersBox" style="margin-bottom:14px"></div>
+              <h3 style="font-size:12px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px">Recent Payments</h3>
+              <div id="recentPaymentsBox"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: All Loans -->
+        <section id="view-loans" class="view-section hidden">
+          <div class="page-head">
+            <div>
+              <h1>All Loans Vault</h1>
+              <p>Complete searchable registry with live outstanding, progress, and instant drill-down.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a href="/api/reports/all-loans" target="_blank" class="btn btn-sm">Print Full Report (PDF)</a>
+              <a href="/api/export/csv?dataset=loans" class="btn btn-sm">CSV</a>
+              <a href="/api/export/xlsx" class="btn btn-sm">Excel (.xlsx)</a>
+              <button class="btn btn-primary" onclick="window.App.openLoanModal()">+ Add Loan</button>
+            </div>
+          </div>
+
+          <div id="loansCountStrip" class="kpi-grid-5"></div>
+
+          <div class="panel">
+            <div class="filter-bar">
+              <div class="tabs" id="loanDirTabs">
+                <button class="tab-btn active" data-dir="ALL">All Loans</button>
+                <button class="tab-btn" data-dir="BORROWED">Loans Taken (Owed)</button>
+                <button class="tab-btn" data-dir="LENT">Loans Given (Lent)</button>
+                <button class="tab-btn" data-dir="OVERDUE">Overdue Only</button>
+                <button class="tab-btn" data-dir="CLOSED">Closed / Settled</button>
+              </div>
+
+              <input type="text" id="loanSearchInput" placeholder="Filter by title, code, bank, tag..." style="min-width:220px;flex:1" />
+
+              <select id="loanCatFilter" class="select-compact">
+                <option value="ALL">All Categories</option>
+                <option>Home/Mortgage</option>
+                <option>Business/MSME</option>
+                <option>Personal</option>
+                <option>Vehicle/Auto</option>
+                <option>Gold/Jewel</option>
+                <option>Education</option>
+                <option>Equipment/Working Capital</option>
+                <option>Credit Card/Line of Credit</option>
+                <option>Hand Loan/Informal</option>
+                <option>Inter-Company</option>
+              </select>
+
+              <select id="loanCurrFilter" class="select-compact">
+                <option value="ALL">All Currencies</option>
+                <option>INR</option><option>USD</option><option>EUR</option><option>GBP</option>
+                <option>AED</option><option>SGD</option><option>AUD</option><option>CAD</option><option>JPY</option>
+              </select>
+
+              <select id="loanSortSelect" class="select-compact">
+                <option value="outstanding_desc">Outstanding (High &rarr; Low)</option>
+                <option value="rate_desc">Interest Rate (High &rarr; Low)</option>
+                <option value="due_asc">Next Due Date (Earliest)</option>
+                <option value="progress_desc">Repaid % (High &rarr; Low)</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Loan / Code</th>
+                    <th>Direction &amp; Party</th>
+                    <th>Start &rarr; End</th>
+                    <th class="num">Principal / Rate</th>
+                    <th class="num">EMI &amp; Counts</th>
+                    <th class="num">Outstanding &amp; Progress</th>
+                    <th>Next Due</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="loansTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 3: Calendar -->
+        <section id="view-calendar" class="view-section hidden">
+          <div class="page-head">
+            <div>
+              <h1>EMI &amp; Maturity Calendar</h1>
+              <p>Monthly visual schedule across every active outbound and inbound installment.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button id="calPrevBtn" class="btn btn-sm">&larr; Prev</button>
+              <input type="month" id="calMonthInput" class="select-compact" />
+              <button id="calNextBtn" class="btn btn-sm">Next &rarr;</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div id="calendarGrid" class="cal-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>Installments in Selected Month</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Due Date</th><th>Loan</th><th>Direction</th><th>Counterparty</th>
+                    <th class="num">Amount</th><th class="num">Principal</th><th class="num">Interest</th>
+                    <th>Status</th><th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="calEventsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 4: Counterparties -->
+        <section id="view-counterparties" class="view-section hidden">
+          <div class="page-head">
+            <div>
+              <h1>Banks, NBFCs &amp; Borrowers Directory</h1>
+              <p>Central KYC, bank coordinates (IFSC / SWIFT / IBAN), and live exposure per counterparty.</p>
+            </div>
+            <button class="btn btn-primary" onclick="window.App.openCpModal()">+ Add Counterparty</button>
+          </div>
+          <div class="panel">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name &amp; Type</th><th>KYC / Tax ID</th><th>Contact</th><th>IFSC / SWIFT / IBAN</th>
+                    <th>Risk / Rating</th><th class="num">Loans</th><th class="num">Borrowed Exp.</th>
+                    <th class="num">Lent Exp.</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cpTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 4B: All Loans Master Report -->
+        <section id="view-master_report" class="view-section hidden">
+          <div class="page-head">
+            <div>
+              <h1>All Loans Master Report</h1>
+              <p>Complete portfolio statement: start dates, maturity end dates, available/remaining EMIs, collateral &amp; all details.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a href="/api/reports/all-loans" target="_blank" class="btn btn-primary">Print / Save PDF Report</a>
+              <a href="/api/export/xlsx" class="btn btn-emerald">Export Excel (.xlsx)</a>
+              <a href="/api/export/csv?dataset=loans" class="btn">Export CSV</a>
+            </div>
+          </div>
+          <div id="masterReportSummary" class="kpi-grid-5"></div>
+          <div class="panel">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Loan &amp; Category</th>
+                    <th>Direction &amp; Party</th>
+                    <th>Start &rarr; Maturity (End)</th>
+                    <th class="num">EMIs (Paid / Rem / Tot)</th>
+                    <th class="num">Principal / Rate / EMI</th>
+                    <th class="num">Paid (Prin / Int)</th>
+                    <th class="num">Outstanding &amp; Next Due</th>
+                    <th>Autopay / Collateral / Status</th>
+                  </tr>
+                </thead>
+                <tbody id="masterReportBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 5: Payoff Optimizer & Analytics -->
+        <section id="view-analytics" class="view-section hidden">
+          <div class="page-head">
+            <div>
+              <h1>Debt Payoff Optimizer &amp; Risk Analytics</h1>
+              <p>Compare Debt Avalanche (highest rate first) vs Snowball (smallest balance first), currency exposure, and overdue aging.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Avalanche vs Snowball Strategy Planner</h2>
+                <span class="sub">Simulate adding an extra monthly surplus toward your borrowed loans</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <label class="text-muted" style="font-size:12px">Extra Monthly Budget (<span id="optCurrLbl">INR</span>):</label>
+                <input type="number" id="optExtraBudget" value="10000" min="0" step="500" style="width:140px" />
+                <button id="btnRunOptimizer" class="btn btn-primary">Simulate Payoff</button>
+              </div>
+            </div>
+            <div id="optimizerResultBox"></div>
+          </div>
+
+          <div class="grid-equal">
+            <div class="panel">
+              <div class="panel-head"><h2>Multi-Currency Exposure</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Currency</th><th class="num">Active Loans</th><th class="num">Native Balance</th><th class="num">Base Equivalent</th></tr></thead>
+                  <tbody id="currExposureBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>Overdue Aging Buckets</h2></div>
+              <div id="agingBucketsBox"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 6: Backups, FX & Security -->
+        <section id="view-vault_admin" class="view-section hidden">
+          <div class="page-head">
+            <div>
+              <h1>Backups, Exchange Rates, Security &amp; Audit</h1>
+              <p>Zero lock-in portability, encrypted passcode protection, FX configuration, and immutable audit trail.</p>
+            </div>
+          </div>
+
+          <div class="grid-equal">
+            <div class="panel">
+              <div class="panel-head"><h2>International Export &amp; Backup Center</h2></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+                <a href="/api/reports/all-loans" target="_blank" class="btn btn-primary" style="justify-content:center;grid-column:span 2">All Loans Master Report (Print / PDF)</a>
+                <a href="/api/export/xlsx" class="btn btn-primary" style="justify-content:center">Multi-Sheet Excel (.xlsx)</a>
+                <a href="/api/export/zip" class="btn btn-emerald" style="justify-content:center">Full ZIP (DB + Docs + JSON)</a>
+                <a href="/api/export/csv?dataset=loans" class="btn" style="justify-content:center">Loans CSV</a>
+                <a href="/api/export/csv?dataset=payments" class="btn" style="justify-content:center">Payments Ledger CSV</a>
+                <a href="/api/export/csv?dataset=gl" class="btn" style="justify-content:center">Accounting GL Journal CSV</a>
+                <a href="/api/export/csv?dataset=counterparties" class="btn" style="justify-content:center">Customers / KYC CSV</a>
+                <a href="/api/export/json" class="btn" style="justify-content:center">Portable JSON Snapshot</a>
+                <a href="/api/export/csv?dataset=audit" class="btn" style="justify-content:center">Audit Trail CSV</a>
+              </div>
+              <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div>
+                  <div style="font-weight:700;font-size:13px">Restore from JSON Snapshot</div>
+                  <div class="text-muted" style="font-size:11.5px">Replaces current ledger atomically from a backup file.</div>
+                </div>
+                <label class="btn" style="cursor:pointer">
+                  Choose JSON Backup
+                  <input type="file" id="restoreJsonInput" accept=".json" class="hidden" />
+                </label>
+              </div>
+              <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
+                <button id="btnReloadDemoAdmin" class="btn btn-sm">Load Sample Portfolio</button>
+                <button id="btnClearVaultAdmin" class="btn btn-danger btn-sm">Clear All Vault Data</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><h2>Vault Preferences &amp; PIN Passcode Lock</h2></div>
+              <form id="settingsForm" class="form-grid-2" style="margin-bottom:14px">
+                <div class="field">
+                  <label>Vault Owner / Organization Name</label>
+                  <input type="text" id="setOwnerName" />
+                </div>
+                <div class="field">
+                  <label>Due Alert Lead Days</label>
+                  <input type="number" id="setAlertDays" min="1" max="60" />
+                </div>
+                <div class="field span-2">
+                  <label>Google OAuth 2.0 Client ID (For Google Sign-In)</label>
+                  <input type="text" id="setGoogleClientId" placeholder="xxxx.apps.googleusercontent.com" />
+                </div>
+                <div class="field span-2">
+                  <label>FX Rates (1 Unit in INR Base Reference)</label>
+                  <div id="fxRatesInputs" class="form-grid" style="margin-top:4px"></div>
+                </div>
+                <div class="field span-2">
+                  <button type="submit" class="btn btn-primary">Save Preferences &amp; FX Rates</button>
+                </div>
+              </form>
+
+              <div style="border-top:1px solid var(--border);padding-top:12px">
+                <div style="font-weight:700;font-size:13px;margin-bottom:8px">Passcode Lock (<span id="pinStatusLabel">Disabled</span>)</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <input type="password" id="currentPinInput" placeholder="Current PIN (if set)" style="flex:1;min-width:130px" />
+                  <input type="password" id="newPinInput" placeholder="New PIN (min 4 chars)" style="flex:1;min-width:130px" />
+                  <button id="btnSavePin" class="btn btn-primary btn-sm">Set / Update PIN</button>
+                  <button id="btnDisablePin" class="btn btn-danger btn-sm">Disable PIN</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Immutable Audit Trail</h2>
+              <button id="btnRefreshAudit" class="btn btn-sm">Refresh</button>
+            </div>
+            <div class="table-wrap" style="max-height:360px;overflow-y:auto">
+              <table>
+                <thead><tr><th>Timestamp</th><th>Entity</th><th>Action</th><th>Summary</th></tr></thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Global Search Command Modal (Ctrl+K) -->
+  <div id="searchModal" class="backdrop">
+    <div class="modal modal-sm" style="max-width:640px">
+      <div class="modal-head">
+        <h3>Quick Search Vault</h3>
+        <button class="btn btn-sm" onclick="window.App.closeModal('searchModal')">Esc</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="cmdSearchInput" placeholder="Type bank, borrower, loan code, account number, receipt, or document..." style="width:100%;margin-bottom:12px" />
+        <div id="cmdSearchResults" style="max-height:360px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Loan Modal -->
+  <div id="loanModal" class="backdrop">
+    <div class="modal" style="max-width:920px">
+      <div class="modal-head">
+        <h3 id="loanModalTitle">Add New Loan</h3>
+        <button class="btn btn-sm" onclick="window.App.closeModal('loanModal')">Close</button>
+      </div>
+      <form id="loanForm" class="modal-body">
+        <input type="hidden" id="lfId" />
+        <div class="form-grid">
+          <div class="field">
+            <label>Direction *</label>
+            <select id="lfDirection">
+              <option value="BORROWED">BORROWED (Loan Taken / Liability)</option>
+              <option value="LENT">LENT (Loan Given / Receivable)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Category *</label>
+            <select id="lfCategory">
+              <option>Home/Mortgage</option>
+              <option>Business/MSME</option>
+              <option>Personal</option>
+              <option>Vehicle/Auto</option>
+              <option>Gold/Jewel</option>
+              <option>Education</option>
+              <option>Equipment/Working Capital</option>
+              <option>Credit Card/Line of Credit</option>
+              <option>Hand Loan/Informal</option>
+              <option>Inter-Company</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Currency *</label>
+            <select id="lfCurrency">
+              <option>INR</option><option>USD</option><option>EUR</option><option>GBP</option>
+              <option>AED</option><option>SGD</option><option>AUD</option><option>CAD</option><option>JPY</option>
+            </select>
+          </div>
+
+          <div class="field span-2">
+            <label>Loan Title / Purpose *</label>
+            <input type="text" id="lfTitle" placeholder="e.g. HDFC Home Loan / Warehouse Expansion / Trade Advance" required />
+          </div>
+          <div class="field">
+            <label>Counterparty (Bank / NBFC / Borrower)</label>
+            <input type="text" id="lfCounterpartyName" list="cpDatalist" placeholder="Select or type new party name" />
+            <datalist id="cpDatalist"></datalist>
+          </div>
+
+          <div class="field">
+            <label>Sanctioned / Principal Amount *</label>
+            <input type="number" id="lfPrincipal" step="0.01" min="1" required />
+          </div>
+          <div class="field">
+            <label>Interest Rate (% p.a.) *</label>
+            <input type="number" id="lfRate" step="0.01" min="0" value="9.0" required />
+          </div>
+          <div class="field">
+            <label>Tenure (Months) *</label>
+            <input type="number" id="lfTenure" min="1" max="600" value="24" required />
+          </div>
+
+          <div class="field">
+            <label>Interest Method</label>
+            <select id="lfInterestType">
+              <option value="REDUCING_BALANCE">Reducing Balance (Standard Bank EMI)</option>
+              <option value="FLAT_RATE">Flat Rate (with True APR Audit)</option>
+              <option value="INTEREST_ONLY">Interest-Only + Bullet Principal</option>
+              <option value="COMPOUND_DAILY">Daily Compounding</option>
+              <option value="ZERO_INTEREST">Zero Interest (0%)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Repayment Frequency</label>
+            <select id="lfFreq">
+              <option value="MONTHLY">Monthly</option>
+              <option value="BIWEEKLY">Bi-Weekly (26/yr)</option>
+              <option value="WEEKLY">Weekly (52/yr)</option>
+              <option value="QUARTERLY">Quarterly</option>
+              <option value="BULLET">Bullet (Single Maturity)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Rate Type &amp; Benchmark</label>
+            <select id="lfRateType">
+              <option value="FIXED">Fixed Rate</option>
+              <option value="FLOATING_REPO">Floating (RBI Repo / EBLR)</option>
+              <option value="FLOATING_SOFR">Floating (SOFR)</option>
+              <option value="FLOATING_EURIBOR">Floating (EURIBOR)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Disbursement / Start Date *</label>
+            <input type="date" id="lfStartDate" required />
+          </div>
+          <div class="field">
+            <label>First EMI Date (Optional)</label>
+            <input type="date" id="lfFirstEmiDate" />
+          </div>
+          <div class="field" id="lfAlreadyPaidWrap">
+            <label>EMIs Already Paid (Existing Loan)</label>
+            <input type="number" id="lfAlreadyPaid" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label>Day-Count Convention</label>
+            <select id="lfDayCount">
+              <option value="30_360">30 / 360 (Standard EMI)</option>
+              <option value="ACTUAL_365">Actual / 365</option>
+              <option value="ACTUAL_360">Actual / 360 (Commercial)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Custom EMI Override (Optional)</label>
+            <input type="number" id="lfEmiOverride" step="0.01" placeholder="Auto-calculated" />
+          </div>
+          <div class="field">
+            <label>Processing Fee + Upfront Charges</label>
+            <input type="number" id="lfFees" step="0.01" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label>Prepayment Penalty (%)</label>
+            <input type="number" id="lfPrepayPenalty" step="0.1" min="0" value="0" />
+          </div>
+
+          <div class="field">
+            <label>Loan Account / Reference No</label>
+            <input type="text" id="lfAccountNo" placeholder="Bank LAN / Contract ID" />
+          </div>
+          <div class="field">
+            <label>IFSC / SWIFT / IBAN</label>
+            <input type="text" id="lfSwift" placeholder="HDFC0000240 / CHASUS33" />
+          </div>
+          <div class="field">
+            <label>Autopay Mandate</label>
+            <select id="lfAutopay">
+              <option value="NACH">NACH / e-Mandate</option>
+              <option value="UPI_AUTOPAY">UPI AutoPay</option>
+              <option value="ACH">ACH Direct Debit</option>
+              <option value="SEPA">SEPA Direct Debit</option>
+              <option value="ECS">ECS / Standing Instruction</option>
+              <option value="MANUAL">Manual Transfer</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Collateral / Security Type</label>
+            <select id="lfCollateralType">
+              <option value="UNSECURED">Unsecured</option>
+              <option value="PROPERTY">Property / Real Estate</option>
+              <option value="GOLD">Gold / Jewellery</option>
+              <option value="VEHICLE">Vehicle Hypothecation</option>
+              <option value="STOCK_HYPOTHECATION">Inventory / Machinery</option>
+              <option value="FD_LIEN">FD / Securities Lien</option>
+              <option value="POST_DATED_CHEQUE">PDC / Promissory Note</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Collateral Valuation</label>
+            <input type="number" id="lfCollateralVal" step="0.01" min="0" value="0" />
+          </div>
+          <div class="field" style="justify-content:flex-end">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:18px">
+              <input type="checkbox" id="lfTaxDeductible" style="width:auto" />
+              Tax-Deductible Interest (24b / Biz)
+            </label>
+          </div>
+
+          <div class="field span-2">
+            <label>Tags &amp; Notes</label>
+            <input type="text" id="lfNotes" placeholder="Guarantor, branch contact, closure terms, or tags..." />
+          </div>
+        </div>
+
+        <div id="lfPreviewBox" style="margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <span class="text-muted" style="font-size:11.5px">Live Schedule Preview:</span>
+            <strong id="lfPreviewSummary" style="margin-left:8px">Click Preview to calculate exact EMI &amp; APR</strong>
+          </div>
+          <button type="button" id="btnPreviewLoan" class="btn btn-sm">Preview EMI &amp; APR</button>
+        </div>
+      </form>
+      <div class="modal-foot">
+        <button class="btn" onclick="window.App.closeModal('loanModal')">Cancel</button>
+        <button id="btnSaveLoan" class="btn btn-primary">Save Loan &amp; Build Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Record Payment Modal -->
+  <div id="paymentModal" class="backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>Record Loan Payment / Collection</h3>
+        <button class="btn btn-sm" onclick="window.App.closeModal('paymentModal')">Close</button>
+      </div>
+      <form id="paymentForm" class="modal-body">
+        <div class="form-grid-2">
+          <div class="field span-2">
+            <label>Select Loan *</label>
+            <select id="pfLoanId" required></select>
+          </div>
+          <div class="field">
+            <label>Payment Type *</label>
+            <select id="pfType">
+              <option value="EMI">Scheduled EMI / Installment</option>
+              <option value="PART_PREPAYMENT">Part-Prepayment (Principal Reduction)</option>
+              <option value="FORECLOSURE">Full Foreclosure / Closure</option>
+              <option value="PENALTY">Late Fee / Penalty Only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Payment Date *</label>
+            <input type="date" id="pfDate" required />
+          </div>
+          <div class="field">
+            <label>Total Amount Paid *</label>
+            <input type="number" id="pfAmount" step="0.01" min="0.01" required />
+          </div>
+          <div class="field">
+            <label>Payment Mode</label>
+            <select id="pfMode">
+              <option value="UPI">UPI</option>
+              <option value="NEFT_RTGS">NEFT / RTGS / Wire</option>
+              <option value="NACH">NACH / Auto-Debit</option>
+              <option value="ACH_WIRE">ACH / SWIFT Wire</option>
+              <option value="IMPS">IMPS</option>
+              <option value="CARD">Card</option>
+              <option value="CASH">Cash</option>
+              <option value="CHEQUE">Cheque</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Bank Reference / UTR</label>
+            <input type="text" id="pfRef" placeholder="UTR / Transaction ID" />
+          </div>
+          <div class="field">
+            <label>Prepay Re-Amortization</label>
+            <select id="pfRecalcMode">
+              <option value="REDUCE_TENURE">Reduce Tenure (Keep EMI Same)</option>
+              <option value="REDUCE_EMI">Reduce EMI (Keep Tenure Same)</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label>Notes</label>
+            <input type="text" id="pfNotes" placeholder="Optional remarks" />
+          </div>
+        </div>
+      </form>
+      <div class="modal-foot">
+        <button class="btn" onclick="window.App.closeModal('paymentModal')">Cancel</button>
+        <button id="btnSavePayment" class="btn btn-emerald">Confirm &amp; Record Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Counterparty Modal -->
+  <div id="cpModal" class="backdrop">
+    <div class="modal modal-sm" style="max-width:640px">
+      <div class="modal-head">
+        <h3 id="cpModalTitle">Add Bank / Borrower</h3>
+        <button class="btn btn-sm" onclick="window.App.closeModal('cpModal')">Close</button>
+      </div>
+      <form id="cpForm" class="modal-body">
+        <input type="hidden" id="cpId" />
+        <div class="form-grid-2">
+          <div class="field"><label>Name *</label><input type="text" id="cpName" required /></div>
+          <div class="field">
+            <label>Type</label>
+            <select id="cpType">
+              <option value="BANK">Bank</option>
+              <option value="NBFC">NBFC / Finance Co.</option>
+              <option value="FINTECH">Fintech / App</option>
+              <option value="BUSINESS">Business / Corporate</option>
+              <option value="INDIVIDUAL">Individual / Personal</option>
+            </select>
+          </div>
+          <div class="field"><label>KYC / PAN / Tax ID</label><input type="text" id="cpKyc" /></div>
+          <div class="field"><label>Phone</label><input type="text" id="cpPhone" /></div>
+          <div class="field"><label>Email</label><input type="email" id="cpEmail" /></div>
+          <div class="field"><label>Bank Account</label><input type="text" id="cpBankAcc" /></div>
+          <div class="field"><label>IFSC / SWIFT / IBAN</label><input type="text" id="cpSwift" /></div>
+          <div class="field">
+            <label>Risk Tier</label>
+            <select id="cpRisk">
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+            </select>
+          </div>
+          <div class="field span-2"><label>Address &amp; Notes</label><input type="text" id="cpNotes" /></div>
+        </div>
+      </form>
+      <div class="modal-foot">
+        <button class="btn" onclick="window.App.closeModal('cpModal')">Cancel</button>
+        <button id="btnSaveCp" class="btn btn-primary">Save Counterparty</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reminder Modal -->
+  <div id="reminderModal" class="backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>Add Reminder</h3>
+        <button class="btn btn-sm" onclick="window.App.closeModal('reminderModal')">Close</button>
+      </div>
+      <form id="reminderForm" class="modal-body">
+        <div class="form-grid-2">
+          <div class="field span-2"><label>Title *</label><input type="text" id="remTitle" required placeholder="e.g. Collect NOC after loan closure" /></div>
+          <div class="field"><label>Due Date *</label><input type="date" id="remDate" required /></div>
+          <div class="field">
+            <label>Priority</label>
+            <select id="remPriority"><option>HIGH</option><option selected>MEDIUM</option><option>LOW</option></select>
+          </div>
+          <div class="field span-2"><label>Link to Loan (Optional)</label><select id="remLoanId"><option value="">General Vault Reminder</option></select></div>
+        </div>
+      </form>
+      <div class="modal-foot">
+        <button class="btn" onclick="window.App.closeModal('reminderModal')">Cancel</button>
+        <button id="btnSaveReminder" class="btn btn-primary">Save Reminder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loan Workspace Detail Drawer -->
+  <div id="loanDrawerBackdrop" class="drawer-backdrop">
+    <div class="drawer">
+      <div class="modal-head">
+        <div>
+          <h3 id="drawerLoanTitle">Loan Details</h3>
+          <div id="drawerLoanSub" class="text-muted" style="font-size:12px"></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a id="drawerStatementLink" href="#" target="_blank" class="btn btn-sm">Print Statement / PDF</a>
+          <button id="drawerRecordPayBtn" class="btn btn-emerald btn-sm">+ Payment</button>
+          <button id="drawerDeleteBtn" class="btn btn-danger btn-sm">Delete</button>
+          <button id="drawerCloseBtn" class="btn btn-sm">Close</button>
+        </div>
+      </div>
+
+      <div style="padding:10px 22px;border-bottom:1px solid var(--border);background:var(--bg-elevated)">
+        <div class="tabs" id="drawerTabs">
+          <button class="tab-btn active" data-dtab="overview">Overview</button>
+          <button class="tab-btn" data-dtab="schedule">Amortization Schedule</button>
+          <button class="tab-btn" data-dtab="payments">Payments Ledger</button>
+          <button class="tab-btn" data-dtab="simulator">Prepay Simulator</button>
+          <button class="tab-btn" data-dtab="rates">Rate Revisions</button>
+          <button class="tab-btn" data-dtab="restructure">Restructure / Modify</button>
+          <button class="tab-btn" data-dtab="documents">Document Vault</button>
+          <button class="tab-btn" data-dtab="audit">Audit Log</button>
+        </div>
+      </div>
+
+      <div id="drawerContent" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Customer Payment Reminder Composer Modal (WhatsApp / Email / Copy) -->
+  <div id="remindModal" class="backdrop">
+    <div class="modal modal-sm" style="max-width:560px">
+      <div class="modal-head">
+        <h3>Customer Payment Reminder</h3>
+        <button class="btn btn-sm" onclick="window.App.closeModal('remindModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2" style="margin-bottom:10px">
+          <div class="field"><label>Customer Phone (with country code)</label><input type="text" id="rmPhone" placeholder="+919876543210" /></div>
+          <div class="field"><label>Customer Email</label><input type="email" id="rmEmail" placeholder="customer@example.com" /></div>
+        </div>
+        <div class="field">
+          <label>Reminder Message</label>
+          <textarea id="rmMessage" rows="6" style="width:100%;resize:vertical"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnCopyRemind" class="btn">Copy Text</button>
+        <a id="btnEmailRemind" href="#" class="btn">Send Email</a>
+        <a id="btnWaRemind" href="#" target="_blank" class="btn btn-emerald">Send via WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="/charts.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
