@@ -10,8 +10,12 @@ window.App = (() => {
     SGD: 'S$', AUD: 'A$', CAD: 'C$', CHF: 'CHF ', JPY: '¥',
   };
 
+  const IS_STATIC_HOST = window.location.protocol === 'file:'
+    || /\.(github\.io|vercel\.app|netlify\.app|pages\.dev)$/i.test(window.location.hostname);
+
   const state = {
     view: 'dashboard',
+    browserMode: IS_STATIC_HOST || sessionStorage.getItem('lv_browser_mode') === '1',
     user: null,
     authMode: 'login',
     googleClientId: '',
@@ -62,20 +66,29 @@ window.App = (() => {
   }
 
   async function api(url, opts = {}) {
-    if (window.location.protocol === 'file:') {
-      throw new Error('Opened as local file:// — please run launch_loan_vault.bat and open http://localhost:8090');
-    }
     const headers = { ...(opts.headers || {}) };
     if (state.token) headers['X-Vault-Token'] = state.token;
     if (opts.body && !(opts.body instanceof FormData) && typeof opts.body !== 'string') {
       headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(opts.body);
     }
+    if (state.browserMode && window.BrowserVault) {
+      try {
+        return await window.BrowserVault.request(url, { ...opts, headers });
+      } catch (err) {
+        if (err.status === 401) {
+          if (err.pin_locked) showLockScreen(true);
+          else showAuthScreen(true);
+        }
+        throw err;
+      }
+    }
     let res;
     try {
       res = await fetch(url, { ...opts, headers });
     } catch (netErr) {
-      throw new Error(`Server offline at ${window.location.origin}. Keep launch_loan_vault.bat running (do not close its window) and try again.`);
+      $('offlineSwitchWrap')?.classList.remove('hidden');
+      throw new Error(`Server offline at ${window.location.origin}. Keep launch_loan_vault.bat running or click Browser Mode below.`);
     }
     const text = await res.text();
     let data = {};
@@ -224,9 +237,15 @@ window.App = (() => {
       showLockScreen(false);
       await loadAllCore();
       const net = await api('/api/network-info');
-      $('lanUrlText').textContent = net.lan_url || net.local_url;
+      $('lanUrlText').textContent = state.browserMode ? 'Saved in Browser Storage (Export JSON to transfer PCs)' : (net.lan_url || net.local_url);
+      if ($('storageModeBadge')) {
+        $('storageModeBadge').textContent = state.browserMode ? 'Browser Mode' : 'SQLite Server';
+      }
     } catch (err) {
-      if (!err.message.includes('Authentication') && !err.message.includes('PIN')) toast(err.message, 'err');
+      if (!err.message.includes('Authentication') && !err.message.includes('PIN')) {
+        $('authErr').textContent = err.message;
+        toast(err.message, 'err');
+      }
     }
   }
 
@@ -252,6 +271,8 @@ window.App = (() => {
     $('sidebarOwner').textContent = s.owner_name || 'International Ledger';
     $('btnLockNow').classList.toggle('hidden', !s.pin_enabled);
     $('btnPrivacyMask').style.borderColor = s.privacy_mask ? 'var(--amber)' : '';
+    const cu = s.cloud_sync_url || localStorage.getItem('lv_cloud_url') || '';
+    $('btnCloudSyncTop')?.classList.toggle('hidden', !cu);
     const overdueCount = state.dashboard?.summary?.overdue_loans_count || 0;
     const badge = $('navOverdueBadge');
     badge.textContent = overdueCount;
@@ -712,6 +733,7 @@ window.App = (() => {
     $('setOwnerName').value = s.owner_name || '';
     $('setAlertDays').value = s.alert_lead_days || 7;
     $('setGoogleClientId').value = s.google_client_id || state.googleClientId || '';
+    if ($('setCloudSyncUrl')) $('setCloudSyncUrl').value = s.cloud_sync_url || localStorage.getItem('lv_cloud_url') || '';
     $('pinStatusLabel').textContent = s.pin_enabled ? 'Enabled (Protected)' : 'Disabled';
 
     const fxBox = $('fxRatesInputs');
@@ -1399,6 +1421,79 @@ window.App = (() => {
     $('btnSignOut').onclick = signOut;
     $('btnLockSignOut').onclick = signOut;
 
+    const syncCloudBothWays = async () => {
+      const cu = ($('setCloudSyncUrl')?.value || state.settings.cloud_sync_url || localStorage.getItem('lv_cloud_url') || '').trim();
+      if (!cu) { toast('Paste your Google Apps Script URL in Backups, FX & Security first.', 'err'); return; }
+      localStorage.setItem('lv_cloud_url', cu);
+      try {
+        if ($('btnCloudSyncTop')) $('btnCloudSyncTop').textContent = 'Syncing...';
+        if (state.browserMode) {
+          await api('/api/cloud/sync', { method: 'POST', body: { cloud_url: cu, mode: 'push' } });
+          await api('/api/cloud/sync', { method: 'POST', body: { cloud_url: cu, mode: 'pull' } });
+        } else {
+          const snap = await api('/api/export/json');
+          const pullRes = await fetch(`${cu}?action=pullVault&email=${encodeURIComponent(state.user?.email || '')}`);
+          const pullJson = await pullRes.json();
+          const cloudLoans = pullJson?.vault?.tables?.loans || [];
+          const localLoans = snap?.tables?.loans || [];
+          if (!localLoans.length && cloudLoans.length) {
+            await api('/api/backup/restore-json', { method: 'POST', body: pullJson.vault });
+          } else {
+            const pushRes = await fetch(cu, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'pushVault', user: state.user, vault: snap }),
+            });
+            const pj = await pushRes.json();
+            if (pj.status !== 'success') throw new Error(pj.message || 'Cloud push failed');
+          }
+        }
+        toast('Synced securely with Google Sheet Cloud!');
+        await loadAllCore();
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        if ($('btnCloudSyncTop')) $('btnCloudSyncTop').textContent = 'Cloud Sync';
+      }
+    };
+    if ($('btnCloudSyncTop')) $('btnCloudSyncTop').onclick = syncCloudBothWays;
+    if ($('btnSyncCloudNow')) $('btnSyncCloudNow').onclick = syncCloudBothWays;
+    if ($('btnCopyCloudLink')) {
+      $('btnCopyCloudLink').onclick = async () => {
+        const cu = ($('setCloudSyncUrl')?.value || localStorage.getItem('lv_cloud_url') || '').trim();
+        if (!cu) { toast('Enter & save your Cloud Sync URL first.', 'err'); return; }
+        const base = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+          ? 'https://zipbodo-wq.github.io/loan-vault-pro/'
+          : `${window.location.origin}${window.location.pathname}`;
+        const shareUrl = `${base}?cloud=${encodeURIComponent(cu)}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          toast('Copied Multi-PC Online Link! Open it on any other PC.');
+        } catch {
+          prompt('Copy this Multi-PC Online Link:', shareUrl);
+        }
+      };
+    }
+
+    if ($('btnUseBrowserMode')) {
+      $('btnUseBrowserMode').onclick = () => {
+        state.browserMode = true;
+        sessionStorage.setItem('lv_browser_mode', '1');
+        $('authErr').textContent = '';
+        $('offlineSwitchWrap')?.classList.add('hidden');
+        toast('Switched to Browser Offline Mode');
+        boot();
+      };
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!state.browserMode || !window.BrowserVault) return;
+      const a = e.target.closest('a[href^="/api/"]');
+      if (!a) return;
+      e.preventDefault();
+      window.BrowserVault.handleLinkClick(a.getAttribute('href'), state.token);
+    });
+
     $('btnCopyRemind').onclick = async () => {
       try {
         await navigator.clipboard.writeText($('rmMessage').value);
@@ -1525,10 +1620,12 @@ window.App = (() => {
           owner_name: $('setOwnerName').value.trim(),
           alert_lead_days: Number($('setAlertDays').value || 7),
           google_client_id: $('setGoogleClientId').value.trim(),
+          cloud_sync_url: ($('setCloudSyncUrl')?.value || '').trim(),
           fx_rates: fx,
         },
       });
-      toast('Settings, OAuth Client ID & FX rates saved.');
+      if ($('setCloudSyncUrl')) localStorage.setItem('lv_cloud_url', $('setCloudSyncUrl').value.trim());
+      toast('Settings, Cloud URL & FX rates saved.');
       await loadAllCore();
     };
 
@@ -1612,6 +1709,10 @@ window.App = (() => {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const cloudParam = new URLSearchParams(window.location.search).get('cloud');
+    if (cloudParam && cloudParam.startsWith('https://script.google.com/')) {
+      localStorage.setItem('lv_cloud_url', cloudParam.trim());
+    }
     bindEvents();
     boot();
   });

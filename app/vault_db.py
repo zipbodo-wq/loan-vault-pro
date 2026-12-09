@@ -246,6 +246,7 @@ class VaultDB:
                 "fx_rates": json.dumps(DEFAULT_FX_TO_INR),
                 "pin_hash": "",
                 "privacy_mask": "false",
+                "cloud_sync_url": "",
             }
             now = utc_now_iso()
             for k, v in defaults.items():
@@ -295,6 +296,7 @@ class VaultDB:
             "fx_rates": fx_rates,
             "pin_enabled": bool(raw.get("pin_hash")),
             "privacy_mask": raw.get("privacy_mask", "false") == "true",
+            "cloud_sync_url": raw.get("cloud_sync_url", ""),
         }
         if include_secret:
             result["pin_hash"] = raw.get("pin_hash", "")
@@ -302,7 +304,7 @@ class VaultDB:
 
     def update_settings(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         now = utc_now_iso()
-        allowed = {"owner_name", "base_currency", "theme", "alert_lead_days", "fx_rates", "privacy_mask"}
+        allowed = {"owner_name", "base_currency", "theme", "alert_lead_days", "fx_rates", "privacy_mask", "cloud_sync_url"}
         with self.connect() as conn:
             for k, v in payload.items():
                 if k not in allowed:

@@ -47,6 +47,9 @@
         <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="justify-content:center;padding:10px">Sign In to My Vault</button>
       </form>
       <div id="authErr" class="text-rose" style="font-size:12px;margin-top:8px"></div>
+      <div id="offlineSwitchWrap" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);text-align:center">
+        <button type="button" id="btnUseBrowserMode" class="btn btn-sm" style="width:100%;justify-content:center">Use Browser Offline Mode (No Server Needed)</button>
+      </div>
     </div>
   </div>
 
@@ -120,7 +123,10 @@
           </div>
         </div>
         <div id="lanUrlBox" style="background:rgba(255,255,255,0.04);padding:8px;border-radius:8px;border:1px solid #1e293b">
-          <div style="font-weight:700;color:#e2e8f0;margin-bottom:2px">LAN Easy Access</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+            <span style="font-weight:700;color:#e2e8f0">Access / Sync</span>
+            <span id="storageModeBadge" class="badge badge-neutral" style="font-size:9.5px">SQLite Server</span>
+          </div>
           <div id="lanUrlText" class="num" style="word-break:break-all;color:#60a5fa">http://localhost:8090</div>
         </div>
         <div style="display:flex;gap:6px">
@@ -153,6 +159,8 @@
             <option value="CAD">CAD</option>
             <option value="JPY">JPY (&yen;)</option>
           </select>
+
+          <button id="btnCloudSyncTop" class="btn btn-sm hidden" title="Sync Loans with Google Sheet Cloud">Cloud Sync</button>
 
           <button id="btnPrivacyMask" class="btn btn-icon" title="Toggle Privacy Mask (Hide Amounts)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -512,6 +520,14 @@
                 <div class="field span-2">
                   <label>Google OAuth 2.0 Client ID (For Google Sign-In)</label>
                   <input type="text" id="setGoogleClientId" placeholder="xxxx.apps.googleusercontent.com" />
+                </div>
+                <div class="field span-2">
+                  <label>Google Sheets Cloud Sync URL (Optional — For Free Multi-PC Access)</label>
+                  <input type="url" id="setCloudSyncUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+                  <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+                    <button type="button" id="btnSyncCloudNow" class="btn btn-emerald btn-sm">Sync Cloud Now (Push &amp; Pull)</button>
+                    <button type="button" id="btnCopyCloudLink" class="btn btn-sm">Copy Multi-PC Online Link</button>
+                  </div>
                 </div>
                 <div class="field span-2">
                   <label>FX Rates (1 Unit in INR Base Reference)</label>
@@ -953,6 +969,7 @@
   <div id="toastStack" class="toast-stack"></div>
 
   <script src="/charts.js"></script>
+  <script src="/browser_engine.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
